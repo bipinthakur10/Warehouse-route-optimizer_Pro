@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Graph Algorithms Visualizer</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f0f2f5;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        h1 { color: #333; }
+        .container {
+            display: flex;
+            gap: 20px;
+            max-width: 1400px;
+            width: 100%;
+            flex-wrap: wrap;
+        }
+        .canvas-container {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            padding: 15px;
+            position: relative;
+        }
+        canvas {
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            cursor: crosshair;
+            background: #fafafa;
+        }
+        .controls {
+            flex: 1;
+            min-width: 300px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .control-group {
+            border: 1px solid #eee;
+            padding: 15px;
+            border-radius: 6px;
+            background: #fdfdfd;
+        }
+        .control-group h3 {
+            margin-top: 0;
+            color: #2c3e50;
+            font-size: 1.1em;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 5px;
+            display: inline-block;
+        }
+        button {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.2s;
+            margin: 5px;
+        }
+        button:hover { background-color: #2980b9; }
+        button.secondary { background-color: #95a5a6; }
+        button.secondary:hover { background-color: #7f8c8d; }
+        button.danger { background-color: #e74c3c; }
+        button.danger:hover { background-color: #c0392b; }
+        input[type="number"] {
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            width: 60px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #555;
+        }
+        .status {
+            margin-top: 10px;
+            padding: 10px;
+            background: #e8f6f3;
+            border-left: 4px solid #1abc9c;
+            border-radius: 4px;
+            font-family: monospace;
+            white-space: pre-wrap;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .legend {
+            display: flex;
+            gap: 15px;
+            font-size: 12px;
+            margin-top: 10px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            font-size: 12px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 6px;
+            text-align: center;
+        }
+        th { background-color: #f8f9fa; }
+    </style>
+</head>
+<body>
+
+    <h1>Graph Algorithms Visualizer</h1>
+    <p style="color: #666;">Interactive graph with BFS, DFS, Dijkstra, Prim, Kruskal & Floyd-Warshall</p>
+
+    <div class="container">
+        <div class="canvas-container">
+            <canvas id="graphCanvas" width="700" height="500"></canvas>
+            <div class="legend">
+                <div class="legend-item"><span class="dot" style="background:#3498db"></span> Node</div>
+                <div class="legend-item"><span class="dot" style="background:#95a5a6"></span> Edge</div>
+                <div class="legend-item"><span class="dot" style="background:#2ecc71"></span> MST Edge</div>
+                <div class="legend-item"><span class="dot" style="background:#e74c3c"></span> Traversal/Active</div>
+                <div class="legend-item"><span class="dot" style="background:#f1c40f"></span> Selected</div>
+                <div class="legend-item"><span class="dot" style="background:#9b59b6"></span> Shortest Path</div>
+            </div>
+            <div style="margin-top:10px; font-size: 12px; color: #666;">
+                <strong>Instructions:</strong><br>
+                1. Click "Add Node" then click on canvas to place nodes.<br>
+                2. Click "Add Edge", select two nodes (click source then destination), enter weight.<br>
+                3. Select an algorithm and a start node to run visualization.
+            </div>
+        </div>
+
+        <div class="controls">
+            <div class="control-group">
+                <h3>Graph Construction</h3>
+                <button id="btnAddNode" onclick="setMode('node')">Add Node Mode</button>
+                <button id="btnAddEdge" onclick="setMode('edge')">Add Edge Mode</button>
+                <button class="danger" onclick="clearGraph()">Clear Graph</button>
+                <div id="edgeControls" style="display:none; margin-top:10px; border-top:1px solid #eee; padding-top:10px;">
+                    <label>Weight: <input type="number" id="edgeWeight" value="1" min="1" max="100"></label>
+                    <p id="edgeStatus" style="font-size:12px; color:#666;">Select source node first...</p>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <h3>Algorithms</h3>
+                <label>Start Node: 
+                    <select id="startNodeSelect">
+                        <option value="0">Node 0</option>
+                    </select>
+                </label>
+                <div style="display:flex; flex-wrap:wrap;">
+                    <button onclick="runAlgorithm('bfs')">BFS</button>
+                    <button onclick="runAlgorithm('dfs')">DFS</button>
+                    <button onclick="runAlgorithm('dijkstra')">Dijkstra</button>
+                    <button onclick="runAlgorithm('prim')">Prim's MST</button>
+                    <button onclick="runAlgorithm('kruskal')">Kruskal's MST</button>
+                    <button onclick="runAlgorithm('floyd')">Floyd-Warshall</button>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <h3>Results</h3>
+                <div id="output" class="status">Ready to visualize algorithms.</div>
+                <div id="fwTableContainer" style="display:none; overflow-x:auto;">
+                    <h4>All-Pairs Shortest Paths Matrix</h4>
+                    <table id="fwTable"></table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('graphCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        let nodes = [];
+        let edges = [];
+        let mode = null;
+        let selectedNode = null;
+        let nodeIdCounter = 0;
+        
+        let highlightedNodes = new Set();
+        let highlightedEdges = new Set();
+        let mstEdgesSet = new Set();
+        let pathEdgesSet = new Set();
+
+        window.addEventListener('DOMContentLoaded', () => {
+            draw();
+        });
+
+        function setMode(newMode) {
+            mode = newMode;
+            selectedNode = null;
+            document.getElementById('edgeControls').style.display = (newMode === 'edge') ? 'block' : 'none';
+            document.getElementById('btnAddNode').style.background = (newMode === 'node') ? '#2980b9' : '#3498db';
+            document.getElementById('btnAddEdge').style.background = (newMode === 'edge') ? '#2980b9' : '#3498db';
+            updateEdgeStatus();
+            draw();
+        }
+
+        function updateEdgeStatus() {
+            const statusEl = document.getElementById('edgeStatus');
+            if (selectedNode === null) {
+                statusEl.textContent = "Select source node first...";
+            } else {
+                statusEl.textContent = `Source: Node ${selectedNode.id}. Now select destination.`;
+            }
+        }
+
+        function clearGraph() {
+            nodes = [];
+            edges = [];
+            nodeIdCounter = 0;
+            selectedNode = null;
+            highlightedNodes.clear();
+            highlightedEdges.clear();
+            mstEdgesSet.clear();
+            pathEdgesSet.clear();
+            updateNodeSelect();
+            document.getElementById('output').textContent = "Graph cleared.";
+            document.getElementById('fwTableContainer').style.display = 'none';
+            draw();
+        }
+
+        canvas.addEventListener('mousedown', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+
+            let clickedNode = null;
+            for (let node of nodes) {
+                const dx = x - node.x;
+                const dy = y - node.y;
+                if (dx*dx + dy*dy < 25*25) {
+                    clickedNode = node;
+                    break;
+                }
+            }
+
+            if (mode === 'node' && !clickedNode) {
+                if (nodes.length >= 50) {
+                    alert("Maximum nodes reached (50)");
+                    return;
+                }
+                const newNode = { x, y, id: nodeIdCounter++ };
+                nodes.push(newNode);
+                updateNodeSelect();
+                draw();
+            } else if (mode === 'edge' && clickedNode) {
+                if (selectedNode === null) {
+                    selectedNode = clickedNode;
+                    updateEdgeStatus();
+                    draw();
+                } else {
+                    if (selectedNode.id !== clickedNode.id) {
+                        const exists = edges.some(e => 
+                            (e.u === selectedNode.id && e.v === clickedNode.id) ||
+                            (e.u === clickedNode.id && e.v === selectedNode.id)
+                        );
+                        
+                        if (!exists) {
+                            const weight = parseInt(document.getElementById('edgeWeight').value) || 1;
+                            edges.push({ u: selectedNode.id, v: clickedNode.id, weight });
+                            document.getElementById('output').textContent += `\nAdded edge: ${selectedNode.id} <-> ${clickedNode.id} (w=${weight})`;
+                        }
+                    }
+                    selectedNode = null;
+                    updateEdgeStatus();
+                    draw();
+                }
+            }
+        });
+
+        function updateNodeSelect() {
+            const select = document.getElementById('startNodeSelect');
+            select.innerHTML = '';
+            for(let i=0; i<nodes.length; i++) {
+                const opt = document.createElement('option');
+                opt.value = i;
+                opt.textContent = `Node ${i}`;
+                select.appendChild(opt);
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            edges.forEach(edge => {
+                const u = nodes.find(n => n.id === edge.u);
+                const v = nodes.find(n => n.id === edge.v);
+                if (!u || !v) return;
+
+                const key = `${Math.min(u.id, v.id)}-${Math.max(u.id, v.id)}`;
+                
+                ctx.beginPath();
+                ctx.moveTo(u.x, u.y);
+                ctx.lineTo(v.x, v.y);
+                
+                if (mstEdgesSet.has(key)) {
+                    ctx.strokeStyle = '#2ecc71';
+                    ctx.lineWidth = 4;
+                } else if (pathEdgesSet.has(key)) {
+                    ctx.strokeStyle = '#9b59b6';
+                    ctx.lineWidth = 4;
+                } else if (highlightedEdges.has(key)) {
+                    ctx.strokeStyle = '#e74c3c';
+                    ctx.lineWidth = 3;
+                } else {
+                    ctx.strokeStyle = '#95a5a6';
+                    ctx.lineWidth = 2;
+                }
+                ctx.stroke();
+
+                const midX = (u.x + v.x) / 2;
+                const midY = (u.y + v.y) / 2;
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(midX - 10, midY - 10, 20, 20);
+                ctx.fillStyle = '#333';
+                ctx.font = '12px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(edge.weight, midX, midY);
+            });
+
+            nodes.forEach(node => {
+                ctx.beginPath();
+                ctx.arc(node.x, node.y, 20, 0, Math.PI * 2);
+                
+                if (highlightedNodes.has(node.id)) {
+                    ctx.fillStyle = '#e74c3c';
+                    ctx.strokeStyle = '#c0392b';
+                } else if (node === selectedNode) {
+                    ctx.fillStyle = '#f1c40f';
+                    ctx.strokeStyle = '#d35400';
+                } else {
+                    ctx.fillStyle = '#3498db';
+                    ctx.strokeStyle = '#2980b9';
+                }
+                
+                ctx.fill();
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                ctx.fillStyle = '#fff';
+                ctx.font = 'bold 14px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(node.id, node.x, node.y);
+            });
+        }
+
+        function resetHighlights() {
+            highlightedNodes.clear();
+            highlightedEdges.clear();
+            mstEdgesSet.clear();
+            pathEdgesSet.clear();
+        }
+
+        // Build adjacency list
+        function buildAdjList() {
+            const adj = {};
+            for(let i=0; i<nodes.length; i++) adj[i] = [];
+            edges.forEach(e => {
+                adj[e.u].push({v: e.v, w: e.weight});
+                adj[e.v].push({v: e.u, w: e.weight});
+            });
+            return adj;
+        }
+
+        function runAlgorithm(algo) {
+            if (nodes.length === 0) {
+                alert("Please create a graph first.");
+                return;
+            }
+
+            resetHighlights();
+            const startNode = parseInt(document.getElementById('startNodeSelect').value);
+            const outputDiv = document.getElementById('output');
+            const fwTableContainer = document.getElementById('fwTableContainer');
+            fwTableContainer.style.display = 'none';
+
+            let log = `Running ${algo.toUpperCase()} from Node ${startNode}...\n\n`;
+            const adj = buildAdjList();
+
+            if (algo === 'bfs') {
+                const visited = new Array(nodes.length).fill(false);
+                const parent = new Array(nodes.length).fill(-1);
+                const queue = [startNode];
+                const order = [];
+                visited[startNode] = true;
+                
+                while(queue.length > 0) {
+                    const u = queue.shift();
+                    order.push(u);
+                    adj[u].sort((a,b) => a.v - b.v);
+                    for(const {v} of adj[u]) {
+                        if(!visited[v]) {
+                            visited[v] = true;
+                            parent[v] = u;
+                            queue.push(v);
+                        }
+                    }
+                }
+                
+                log += `BFS Order: ${order.join(' -> ')}\n\nTree Edges:\n`;
+                order.forEach(id => highlightedNodes.add(id));
+                for(let i=0; i<nodes.length; i++) {
+                    if(parent[i] !== -1) {
+                        const key = `${Math.min(i, parent[i])}-${Math.max(i, parent[i])}`;
+                        highlightedEdges.add(key);
+                        log += `  ${parent[i]} - ${i}\n`;
+                    }
+                }
+
+            } else if (algo === 'dfs') {
+                const visited = new Array(nodes.length).fill(false);
+                const parent = new Array(nodes.length).fill(-1);
+                const order = [];
+                
+                function dfs(u) {
+                    visited[u] = true;
+                    order.push(u);
+                    adj[u].sort((a,b) => a.v - b.v);
+                    for(const {v} of adj[u]) {
+                        if(!visited[v]) {
+                            parent[v] = u;
+                            dfs(v);
+                        }
+                    }
+                }
+                dfs(startNode);
+                
+                log += `DFS Order: ${order.join(' -> ')}\n\nTree Edges:\n`;
+                order.forEach(id => highlightedNodes.add(id));
+                for(let i=0; i<nodes.length; i++) {
+                    if(parent[i] !== -1) {
+                        const key = `${Math.min(i, parent[i])}-${Math.max(i, parent[i])}`;
+                        highlightedEdges.add(key);
+                        log += `  ${parent[i]} - ${i}\n`;
+                    }
+                }
+
+            } else if (algo === 'dijkstra') {
+                const dist = new Array(nodes.length).fill(Infinity);
+                const parent = new Array(nodes.length).fill(-1);
+                const visited = new Array(nodes.length).fill(false);
+                dist[startNode] = 0;
+                
+                for(let i=0; i<nodes.length; i++) {
+                    let u = -1, minDist = Infinity;
+                    for(let j=0; j<nodes.length; j++) {
+                        if(!visited[j] && dist[j] < minDist) {
+                            minDist = dist[j];
+                            u = j;
+                        }
+                    }
+                    if(u === -1 || dist[u] === Infinity) break;
+                    visited[u] = true;
+                    
+                    for(const {v, w} of adj[u]) {
+                        if(dist[u] + w < dist[v]) {
+                            dist[v] = dist[u] + w;
+                            parent[v] = u;
+                        }
+                    }
+                }
+                
+                log += "Shortest Distances from Node " + startNode + ":\n";
+                for(let i=0; i<nodes.length; i++) {
+                    if(dist[i] !== Infinity) {
+                        log += `Node ${i}: ${dist[i]} (via ${parent[i]})\n`;
+                        if(parent[i] !== -1) {
+                            const key = `${Math.min(i, parent[i])}-${Math.max(i, parent[i])}`;
+                            pathEdgesSet.add(key);
+                            highlightedNodes.add(i);
+                        }
+                    } else {
+                        log += `Node ${i}: Unreachable\n`;
+                    }
+                }
+
+            } else if (algo === 'prim') {
+                const key = new Array(nodes.length).fill(Infinity);
+                const parent = new Array(nodes.length).fill(-1);
+                const inMST = new Array(nodes.length).fill(false);
+                key[startNode] = 0;
+                
+                for(let count=0; count<nodes.length; count++) {
+                    let u = -1, minKey = Infinity;
+                    for(let v=0; v<nodes.length; v++) {
+                        if(!inMST[v] && key[v] < minKey) {
+                            minKey = key[v];
+                            u = v;
+                        }
+                    }
+                    if(u === -1) break;
+                    inMST[u] = true;
+                    
+                    for(const {v, w} of adj[u]) {
+                        if(!inMST[v] && w < key[v]) {
+                            key[v] = w;
+                            parent[v] = u;
+                        }
+                    }
+                }
+                
+                log += "Prim's MST Edges:\n";
+                for(let i=0; i<nodes.length; i++) {
+                    if(parent[i] !== -1) {
+                        const key_edge = `${Math.min(i, parent[i])}-${Math.max(i, parent[i])}`;
+                        mstEdgesSet.add(key_edge);
+                        highlightedNodes.add(i);
+                        highlightedNodes.add(parent[i]);
+                        log += `  ${parent[i]} - ${i}\n`;
+                    }
+                }
+
+            } else if (algo === 'kruskal') {
+                const sortedEdges = [...edges].sort((a,b) => a.weight - b.weight);
+                const parentDSU = new Array(nodes.length).fill(0).map((_,i) => i);
+                const rank = new Array(nodes.length).fill(0);
+                
+                function find(i) {
+                    if(parentDSU[i] !== i) parentDSU[i] = find(parentDSU[i]);
+                    return parentDSU[i];
+                }
+                
+                function union(i, j) {
+                    const root_i = find(i);
+                    const root_j = find(j);
+                    if(root_i !== root_j) {
+                        if(rank[root_i] < rank[root_j]) parentDSU[root_i] = root_j;
+                        else {
+                            parentDSU[root_j] = root_i;
+                            if(rank[root_i] === rank[root_j]) rank[root_i]++;
+                        }
+                        return true;
+                    }
+                    return false;
+                }
+                
+                log += "Kruskal's MST Edges:\n";
+                let count = 0;
+                for(const e of sortedEdges) {
+                    if(union(e.u, e.v)) {
+                        const key_edge = `${Math.min(e.u, e.v)}-${Math.max(e.u, e.v)}`;
+                        mstEdgesSet.add(key_edge);
+                        highlightedNodes.add(e.u);
+                        highlightedNodes.add(e.v);
+                        log += `  ${e.u} - ${e.v} (w=${e.weight})\n`;
+                        count++;
+                        if(count === nodes.length - 1) break;
+                    }
+                }
+
+            } else if (algo === 'floyd') {
+                const INF = 1e9;
+                const dist = [];
+                for(let i=0; i<nodes.length; i++) {
+                    dist[i] = new Array(nodes.length).fill(INF);
+                    dist[i][i] = 0;
+                }
+                edges.forEach(e => {
+                    dist[e.u][e.v] = Math.min(dist[e.u][e.v], e.weight);
+                    dist[e.v][e.u] = Math.min(dist[e.v][e.u], e.weight);
+                });
+                
+                for(let k=0; k<nodes.length; k++) {
+                    for(let i=0; i<nodes.length; i++) {
+                        for(let j=0; j<nodes.length; j++) {
+                            if(dist[i][k] + dist[k][j] < dist[i][j]) {
+                                dist[i][j] = dist[i][k] + dist[k][j];
+                            }
+                        }
+                    }
+                }
+                
+                let tableHtml = '<thead><tr><th></th>';
+                for(let i=0; i<nodes.length; i++) tableHtml += `<th>${i}</th>`;
+                tableHtml += '</tr></thead><tbody>';
+                
+                for(let i=0; i<nodes.length; i++) {
+                    tableHtml += `<tr><th>${i}</th>`;
+                    for(let j=0; j<nodes.length; j++) {
+                        const val = dist[i][j] >= INF ? '∞' : dist[i][j];
+                        tableHtml += `<td>${val}</td>`;
+                    }
+                    tableHtml += '</tr>';
+                }
+                tableHtml += '</tbody>';
+                
+                document.getElementById('fwTable').innerHTML = tableHtml;
+                fwTableContainer.style.display = 'block';
+                log += "All-Pairs Shortest Paths Matrix displayed below.";
+            }
+
+            outputDiv.textContent = log;
+            draw();
+        }
+    </script>
+</body>
+</html>
